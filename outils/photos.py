@@ -31,7 +31,15 @@ FORCER = {
     "bouillon-blanc": "Great_Mullein_(Verbascum_thapsus)_-_geograph.org.uk_-_1471894.jpg",
     "cassis": "Ribes-nigrum.JPG",
     "pissenlit": "Paardenbloem_(Taraxacum_officinale)_06.JPG",
+    "astragale": "Tragacantha1.JPG",
+    "capucine": "Tropaeolum_majus_flower_(1).jpg",
+    "queue-cerise": "Cherries_With_Stems_(Unsplash).jpg",
+    "reglisse": "Illustration_Glycyrrhiza_glabra0.jpg",
+    "sauges-autres": "Salvia_lavandulifolia.jpg",
+    "guar": "Cyamopsis_tetragonoloba_(4663783848).jpg",
 }
+# Les photos déjà téléchargées ne sont pas refaites ; pour en forcer une, l'ajouter ci-dessus
+FORCER_SEULEMENT_SI_ABSENT = {"thym", "pissenlit", "bouillon-blanc", "cassis"}
 
 
 def lire(url, essais=6):
@@ -87,7 +95,8 @@ def main():
         txt = sortie.read_text(encoding="utf-8")
         resultat = json.loads(txt[txt.index("{"):txt.rindex("}") + 1])
     for pid, titre in ARTICLES.items():
-        if pid in resultat and pid not in FORCER and (RACINE / resultat[pid]["src"]).exists():
+        if pid in resultat and (RACINE / resultat[pid]["src"]).exists() and (
+                pid not in FORCER or pid in FORCER_SEULEMENT_SI_ABSENT or resultat[pid]["fichier"] == FORCER[pid]):
             continue
         try:
             fichier = FORCER.get(pid) or image_principale(titre)
