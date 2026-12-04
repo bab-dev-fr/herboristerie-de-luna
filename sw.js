@@ -1,11 +1,11 @@
 // Service worker : met toute l'application en cache pour l'utiliser sans connexion.
 // Pensez à changer VERSION à chaque mise à jour des fichiers.
-const VERSION = "herbier-v2";
+const VERSION = "luna-v3";
 self.window = self;
 importScripts("photos.js");
 
 const FICHIERS = [
-  "./", "index.html", "style.css", "app.js", "data.js", "photos.js",
+  "./", "index.html", "style.css", "app.js", "data.js", "data-libres-1.js", "data-libres-2.js", "data-libres-3.js", "data-libres-4.js", "photos.js",
   "manifest.webmanifest", "icone.svg", "icone-192.png", "icone-512.png",
   ...Object.values(self.PHOTOS || {}).map((p) => p.src)
 ];

@@ -1,7 +1,12 @@
 (() => {
   "use strict";
 
-  const PLANTES = window.PLANTES || [];
+  const VENTE_LIBRE = window.VENTE_LIBRE || {};
+  const PLANTES = (window.PLANTES || []).map((p) => ({
+    autresNoms: [], parties: [], proprietes: [], usages: [], precautions: [], confusions: null, sechage: "", preparation: "",
+    ...p,
+    libre: p.libre || VENTE_LIBRE[p.id] || null
+  }));
   const PROPRIETES = window.PROPRIETES || {};
   const PHOTOS = window.PHOTOS || {};
   const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -10,7 +15,7 @@
   const app = document.getElementById("app");
 
   // ---------- état ----------
-  const etat = { recherche: "", propriete: "", mois: 0 };
+  const etat = { recherche: "", propriete: "", mois: 0, afficher: "" };
   const favoris = new Set(JSON.parse(localStorage.getItem("herbier-favoris") || "[]"));
   const sauverFavoris = () => localStorage.setItem("herbier-favoris", JSON.stringify([...favoris]));
 
@@ -23,6 +28,7 @@
   function plage(mois) {
     // [5,6,7] -> "mai à juillet" ; gère les mois isolés
     const m = [...mois].sort((a, b) => a - b);
+    if (m.length === 12) return "toute l'année";
     if (m.length === 1) return MOIS[m[0] - 1];
     const suite = m.every((v, i) => i === 0 || v === m[i - 1] + 1);
     return suite ? `${MOIS[m[0] - 1]} à ${MOIS[m[m.length - 1] - 1]}` : m.map((x) => MOIS[x - 1]).join(", ");
@@ -54,6 +60,7 @@
             <p class="latin">${esc(p.latin)}</p>
             <div class="etiquettes">${etiquettes(p)}</div>
             ${recolte ? `<p class="maintenant">À récolter ce mois-ci</p>` : ""}
+            ${p.libre ? `<p class="libre-carte">Vente libre</p>` : ""}
           </div>
         </a>
         ${boutonFavori(p)}
@@ -66,6 +73,10 @@
     return PLANTES.filter((p) => {
       if (etat.propriete && !p.proprietes.includes(etat.propriete)) return false;
       if (etat.mois && !moisDe(p).includes(etat.mois)) return false;
+      if (etat.afficher === "libre" && !p.libre) return false;
+      if (etat.afficher === "pharmacie" && p.libre) return false;
+      if (etat.afficher === "cueillette" && p.importee) return false;
+      if (etat.afficher === "importee" && !p.importee) return false;
       if (!q) return true;
       const texte = sansAccent([p.nom, p.latin, p.famille, ...p.autresNoms, ...p.usages, ...p.proprietes.map((k) => PROPRIETES[k])].join(" "));
       return texte.includes(q);
@@ -80,6 +91,13 @@
         <input type="search" id="recherche" placeholder="Rechercher une plante, un nom latin, un usage…" value="${esc(etat.recherche)}" autocomplete="off">
         <div class="selecteurs">
           <label>Pour <select id="propriete"><option value="">tous les usages</option>${options}</select></label>
+          <label>Afficher <select id="afficher">
+            <option value="">toutes les plantes</option>
+            <option value="libre"${etat.afficher === "libre" ? " selected" : ""}>en vente libre</option>
+            <option value="pharmacie"${etat.afficher === "pharmacie" ? " selected" : ""}>réservées aux pharmacies</option>
+            <option value="cueillette"${etat.afficher === "cueillette" ? " selected" : ""}>à cueillir ou cultiver en France</option>
+            <option value="importee"${etat.afficher === "importee" ? " selected" : ""}>à acheter (exotiques…)</option>
+          </select></label>
           <label>Récolte en <select id="mois"><option value="0">toute l'année</option>${optMois}</select></label>
         </div>
       </section>
@@ -90,6 +108,7 @@
     r.addEventListener("input", () => { etat.recherche = r.value; majGrille(); });
     document.getElementById("propriete").addEventListener("change", (e) => { etat.propriete = e.target.value; majGrille(); });
     document.getElementById("mois").addEventListener("change", (e) => { etat.mois = Number(e.target.value); majGrille(); });
+    document.getElementById("afficher").addEventListener("change", (e) => { etat.afficher = e.target.value; majGrille(); });
   }
 
   function majGrille() {
@@ -101,7 +120,7 @@
   }
 
   function calendrierPlante(p) {
-    const lignes = p.parties.map((x) => `
+    const lignes = p.parties.filter((x) => x.mois && x.mois.length).map((x) => `
       <div class="cal-ligne">
         <span class="cal-nom">${esc(x.partie)}</span>
         <div class="cal-mois">${MOIS_COURT.map((m, i) => `<span class="${x.mois.includes(i + 1) ? "on" : ""}${i + 1 === moisActuel ? " courant" : ""}" title="${MOIS[i]}">${m}</span>`).join("")}</div>
@@ -114,26 +133,29 @@
     if (!p) { app.innerHTML = `<p class="vide">Plante introuvable. <a href="#/">Retour à la liste</a></p>`; return; }
     const ph = PHOTOS[p.id];
     const credit = ph ? `<figcaption>Photo : ${esc(ph.auteur)} — ${ph.licenceUrl ? `<a href="${esc(ph.licenceUrl)}" target="_blank" rel="noopener">${esc(ph.licence)}</a>` : esc(ph.licence)} — <a href="${esc(ph.page)}" target="_blank" rel="noopener">Wikimedia Commons</a></figcaption>` : "";
-    document.title = `${p.nom} — Herbier`;
+    document.title = `${p.nom} — L'herboristerie de Luna`;
     app.innerHTML = `
       <article class="fiche">
         <a href="#/" class="retour">← Toutes les plantes</a>
         <div class="fiche-haut">
           <figure class="fiche-figure">${photo(p, "fiche-photo")}${credit}</figure>
           <div class="fiche-identite">
-            <div class="titre-ligne"><h1>${esc(p.nom)}</h1>${boutonFavori(p)}</div>
+            <div class="titre-ligne"><h1>${esc(p.nom)}</h1>${boutonFavori(p)}<button type="button" class="imprimer" onclick="window.print()" title="Imprimer cette fiche">🖨 Imprimer</button></div>
             <p class="latin grand">${esc(p.latin)}</p>
             <p class="famille">Famille des ${esc(p.famille)}${p.autresNoms.length ? ` · Aussi appelée : ${p.autresNoms.map(esc).join(", ")}` : ""}</p>
             <p>${esc(p.description)}</p>
             <div class="etiquettes">${etiquettes(p)}</div>
+            <p class="statut ${p.libre ? "statut-libre" : "statut-pharma"}">${p.libre
+              ? `<strong>En vente libre</strong> (décret n° 2008-841) — partie autorisée : ${esc(p.libre)}`
+              : `<strong>Vente réservée aux pharmacies</strong> : cette plante ne figure pas sur la liste des plantes libérées.`}</p>
           </div>
         </div>
 
         <section class="bloc">
-          <h2>Récolte</h2>
-          ${calendrierPlante(p)}
-          <ul class="liste">${p.parties.map((x) => `<li><strong>${esc(x.partie)}</strong> (${plage(x.mois)}) : ${esc(x.conseil)}</li>`).join("")}</ul>
-          <p><strong>Séchage :</strong> ${esc(p.sechage)}</p>
+          <h2>${p.importee ? "Partie utilisée" : "Récolte"}</h2>
+          ${p.importee ? `<p class="note-importee">Cette plante s'achète en général séchée, chez un herboriste ou en pharmacie (plante exotique, cueillette réglementée ou réservée aux professionnels).</p>` : calendrierPlante(p)}
+          <ul class="liste">${p.parties.map((x) => `<li><strong>${esc(x.partie)}</strong>${x.mois && x.mois.length ? ` (${plage(x.mois)})` : ""}${x.conseil ? ` : ${esc(x.conseil)}` : ""}</li>`).join("")}</ul>
+          ${p.sechage ? `<p><strong>${p.importee ? "Conservation" : "Séchage"} :</strong> ${esc(p.sechage)}</p>` : ""}
         </section>
 
         ${p.confusions ? `<section class="bloc alerte-confusion"><h2>⚠ Risque de confusion</h2><p>${esc(p.confusions)}</p></section>` : ""}
@@ -141,7 +163,7 @@
         <section class="bloc">
           <h2>Propriétés et usages</h2>
           <ul class="liste">${p.usages.map((u) => `<li>${esc(u)}</li>`).join("")}</ul>
-          <p><strong>Préparation :</strong> ${esc(p.preparation)}</p>
+          ${p.preparation ? `<p><strong>Préparation :</strong> ${esc(p.preparation)}</p>` : ""}
         </section>
 
         <section class="bloc alerte-precaution">
@@ -149,6 +171,7 @@
           <ul class="liste">${p.precautions.map((u) => `<li>${esc(u)}</li>`).join("")}</ul>
         </section>
 
+        <p class="note imprime-seulement">Fiche imprimée depuis L'herboristerie de Luna — ${esc(location.href.split("#")[0])}</p>
         <p class="note">Usages traditionnels d'après les monographies de l'Agence européenne du médicament (EMA) et la littérature de référence. Cette fiche ne remplace pas un avis médical.</p>
       </article>`;
     window.scrollTo(0, 0);
@@ -164,7 +187,7 @@
         <div class="mois-boutons">${MOIS.map((m, i) => `<button type="button" data-mois="${i + 1}" class="${i + 1 === choisi ? "actif" : ""}">${MOIS_ABREGE[i]}</button>`).join("")}</div>
         ${liste.length ? `<ul class="recolte-liste">${liste.map(({ p, x }) => `
           <li><a href="#/plante/${p.id}">${photo(p, "mini-photo")}<span><strong>${esc(p.nom)}</strong><br><small>${esc(x.partie)}</small></span></a></li>`).join("")}</ul>`
-          : `<p class="vide">Rien à récolter ce mois-ci parmi les plantes de l'herbier.</p>`}
+          : `<p class="vide">Rien à récolter ce mois-ci parmi les plantes de l'herboristerie.</p>`}
         <p class="note">Périodes indicatives pour la France tempérée de plaine : avancez ou retardez selon votre région, l'altitude et l'année.</p>
       </section>`;
     app.querySelectorAll("[data-mois]").forEach((b) => b.addEventListener("click", () => { etat.mois = Number(b.dataset.mois); vueCalendrier(); }));
@@ -185,7 +208,7 @@
     app.innerHTML = `
       <section class="bloc">
         <h1>À propos</h1>
-        <p>Cet herbier rassemble des fiches pratiques sur des plantes médicinales courantes en France : comment les reconnaître, quand et comment les récolter, à quoi elles servent traditionnellement et quelles précautions prendre.</p>
+        <p>L'herboristerie de Luna rassemble des fiches pratiques sur des plantes médicinales courantes en France : comment les reconnaître, quand et comment les récolter, à quoi elles servent traditionnellement et quelles précautions prendre.</p>
         <h2>Avertissement</h2>
         <ul class="liste">
           <li>Les informations sont données à titre éducatif et ne remplacent pas l'avis d'un médecin, d'un pharmacien ou d'un herboriste.</li>
@@ -198,6 +221,7 @@
           <li>Agence européenne du médicament (EMA), Comité des médicaments à base de plantes (HMPC) : monographies communautaires.</li>
           <li>ESCOP, monographies des plantes médicinales.</li>
           <li>Pharmacopée française, liste A des plantes médicinales.</li>
+          <li>Décret n° 2008-841 du 22 août 2008 (article D4211-11 du Code de la santé publique) : liste des 148 plantes médicinales dont la vente est autorisée hors des pharmacies, avec les parties autorisées.</li>
         </ul>
         <h2>Crédits photos</h2>
         <ul class="liste petit">${credits || "<li>Aucune photo.</li>"}</ul>
@@ -209,7 +233,7 @@
   function router() {
     const h = location.hash.replace(/^#\/?/, "");
     const [route, param] = h.split("/");
-    document.title = "Herbier — plantes médicinales";
+    document.title = "L'herboristerie de Luna";
     document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("actif", a.dataset.nav === (route || "accueil") || (route === "plante" && a.dataset.nav === "accueil")));
     if (route === "plante") vuePlante(decodeURIComponent(param || ""));
     else if (route === "calendrier") vueCalendrier();

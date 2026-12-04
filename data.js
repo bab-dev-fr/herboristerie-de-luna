@@ -559,3 +559,27 @@ window.PLANTES = [
     sechage: "Sécher à plat, à l'ombre."
   }
 ];
+
+// Parties autorisées à la vente hors pharmacie (décret n° 2008-841, art. D4211-11 CSP)
+// pour les fiches ci-dessus. Les plantes absentes de cette table sont réservées aux pharmacies.
+window.VENTE_LIBRE = {
+  thym: "feuille, sommité fleurie (Thymus vulgaris et T. zygis)",
+  camomille: "capitule",
+  melisse: "feuille, sommité fleurie",
+  menthe: "feuille, sommité fleurie",
+  ortie: "partie aérienne (grande ortie et ortie brûlante) — la racine reste en pharmacie",
+  sureau: "fleur, fruit",
+  aubepine: "fruit — les sommités fleuries restent en pharmacie",
+  tilleul: "inflorescence, aubier",
+  lavande: "fleur, sommité fleurie",
+  romarin: "feuille, sommité fleurie",
+  sauge: "feuille",
+  pissenlit: "feuille, partie aérienne — la racine reste en pharmacie",
+  achillee: "sommité fleurie",
+  "reine-des-pres": "fleur, sommité fleurie",
+  fenouil: "fruit (fenouil amer et fenouil doux)",
+  guimauve: "feuille, fleur, racine",
+  "bouillon-blanc": "corolle mondée",
+  mauve: "feuille, fleur",
+  cassis: "feuille, fruit"
+};

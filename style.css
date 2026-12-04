@@ -141,3 +141,33 @@ figcaption { font-size: .75rem; color: var(--doux); margin-top: .4rem; }
   .etiquettes .etiquette:nth-child(n+3) { display: none; }
   .fiche .etiquettes .etiquette { display: inline; }
 }
+
+/* Statut de vente */
+.libre-carte { margin: .4rem 0 0; font-size: .75rem; color: var(--vert); font-weight: 600; }
+.libre-carte::before { content: "✓ "; }
+.statut { font-size: .88rem; padding: .5rem .75rem; border-radius: 10px; margin-top: .8rem; }
+.statut-libre { background: var(--vert-clair); }
+.statut-pharma { background: #efeee9; color: var(--doux); }
+.note-importee { color: var(--doux); font-style: italic; }
+.imprimer {
+  margin-left: auto; font: inherit; font-size: .88rem; cursor: pointer; flex: none;
+  border: 1px solid var(--vert); color: var(--vert); background: var(--papier); border-radius: 999px; padding: .35rem .8rem;
+}
+.imprimer:hover { background: var(--vert-clair); }
+.imprime-seulement { display: none; }
+
+/* Impression d'une fiche */
+@media print {
+  :root { font-size: 11pt; }
+  body { background: #fff; }
+  .entete, .pied, .bandeau, .retour, .favori, .imprimer, figcaption a { display: none !important; }
+  main { padding: 0; max-width: none; }
+  .fiche-haut { grid-template-columns: 38% 1fr; gap: 1rem; }
+  .fiche-photo { max-height: 7cm; box-shadow: none; }
+  .bloc { box-shadow: none; border: 1px solid #ccc; padding: .5rem .8rem; margin: .6rem 0; break-inside: avoid; }
+  .alerte-precaution, .alerte-confusion, .cal-mois span, .etiquette, .statut {
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .imprime-seulement { display: block; }
+  a { color: inherit; text-decoration: none; }
+}

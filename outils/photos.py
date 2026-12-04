@@ -21,6 +21,10 @@ ARTICLES = {
     "fenouil": "Fenouil commun", "prele": "Prêle des champs", "guimauve": "Guimauve officinale",
     "bouillon-blanc": "Molène bouillon-blanc", "mauve": "Mauve sylvestre", "cassis": "Cassis (plante)",
 }
+# Ajoute les plantes des fichiers data-libres-*.js (champ « wiki »)
+for _f in sorted(RACINE.glob("data-libres-*.js")):
+    for _id, _wiki in re.findall(r'\{ id: "([^"]+)", wiki: "([^"]+)"', _f.read_text(encoding="utf-8")):
+        ARTICLES.setdefault(_id, _wiki)
 # Pour forcer un fichier Commons précis : id -> "Fichier.jpg"
 FORCER = {
     "thym": "Thymus_vulgaris_Paludi_01.jpg",
@@ -95,7 +99,7 @@ def main():
             (RACINE / local).write_bytes(lire(info["url"]))
             resultat[pid] = {"src": local, "fichier": fichier, **{k: info[k] for k in ("page", "auteur", "licence", "licenceUrl")}}
             print(f"ok {pid}: {fichier} [{info['licence']}]")
-            time.sleep(3)
+            time.sleep(2)
         except Exception as e:
             print(f"!! {pid}: {e}", file=sys.stderr)
     sortie.write_text(

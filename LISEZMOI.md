@@ -1,4 +1,4 @@
-# Herbier — plantes médicinales
+# L'herboristerie de Luna
 
 Application web gratuite, installable sur téléphone et utilisable sans connexion.
 Elle ne demande ni compte ni serveur : de simples fichiers suffisent.
