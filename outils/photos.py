@@ -1,7 +1,7 @@
-"""Télécharge une photo libre par plante depuis Wikimedia Commons (via l'image
+﻿"""Télécharge une photo libre par plante depuis Wikimedia Commons (via l'image
 principale de l'article Wikipédia) et écrit photos.js avec auteur et licence.
 
-Usage : python outils/photos.py   (depuis le dossier herbier)
+Usage : python outils/photos.py   (depuis le dossier du projet)
 """
 import json, re, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
