@@ -21,7 +21,7 @@
 
   // ---------- utilitaires ----------
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const sansAccent = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const sansAccent = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   const moisDe = (p) => [...new Set(p.parties.flatMap((x) => x.mois))];
   const moisActuel = new Date().getMonth() + 1;
 
@@ -101,7 +101,10 @@
           <label>Récolte en <select id="mois"><option value="0">toute l'année</option>${optMois}</select></label>
         </div>
       </section>
-      <p class="compteur" id="compteur" aria-live="polite"></p>
+      <div class="barre-liste">
+        <p class="compteur" id="compteur" aria-live="polite"></p>
+        <button type="button" class="bouton-cartes" id="cartes-liste" data-imprimer="cartes" title="Imprimer les plantes affichées en cartes à découper">🃏 Imprimer en cartes</button>
+      </div>
       <section class="grille" id="grille"></section>`;
     majGrille();
     const r = document.getElementById("recherche");
@@ -114,6 +117,10 @@
   function majGrille() {
     const liste = filtrer();
     document.getElementById("compteur").textContent = `${liste.length} plante${liste.length > 1 ? "s" : ""}`;
+    const bc = document.getElementById("cartes-liste");
+    bc.dataset.ids = liste.map((p) => p.id).join(",");
+    bc.textContent = `🃏 Imprimer ces ${liste.length} plante${liste.length > 1 ? "s" : ""} en cartes`;
+    bc.hidden = !liste.length;
     document.getElementById("grille").innerHTML = liste.length
       ? liste.map(carte).join("")
       : `<p class="vide">Aucune plante ne correspond. Essayez un autre mot ou retirez un filtre.</p>`;
@@ -140,7 +147,13 @@
         <div class="fiche-haut">
           <figure class="fiche-figure">${photo(p, "fiche-photo")}${credit}</figure>
           <div class="fiche-identite">
-            <div class="titre-ligne"><h1>${esc(p.nom)}</h1>${boutonFavori(p)}<button type="button" class="imprimer" onclick="window.print()" title="Imprimer cette fiche">🖨 Imprimer</button></div>
+            <div class="titre-ligne"><h1>${esc(p.nom)}</h1>${boutonFavori(p)}</div>
+            <div class="impression" role="group" aria-label="Imprimer cette fiche">
+              <span>🖨 Imprimer :</span>
+              <button type="button" data-imprimer="a4" title="Fiche complète sur une page A4">A4</button>
+              <button type="button" data-imprimer="a5" title="Fiche complète au format A5 (demi-page)">A5</button>
+              <button type="button" data-imprimer="cartes" data-ids="${p.id}" title="Carte à jouer 7 × 12 cm, à découper et plier">Carte</button>
+            </div>
             <p class="latin grand">${esc(p.latin)}</p>
             <p class="famille">Famille des ${esc(p.famille)}${p.autresNoms.length ? ` · Aussi appelée : ${p.autresNoms.map(esc).join(", ")}` : ""}</p>
             <p>${esc(p.description)}</p>
@@ -196,7 +209,10 @@
   function vueFavoris() {
     const liste = PLANTES.filter((p) => favoris.has(p.id)).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
     app.innerHTML = `
-      <h1 class="titre-page">Mes favoris</h1>
+      <div class="barre-liste">
+        <h1 class="titre-page">Mes favoris</h1>
+        ${liste.length ? `<button type="button" class="bouton-cartes" data-imprimer="cartes" data-ids="${liste.map((p) => p.id).join(",")}">🃏 Imprimer mes favoris en cartes</button>` : ""}
+      </div>
       <section class="grille">${liste.length ? liste.map(carte).join("") : `<p class="vide">Aucun favori pour l'instant. Touchez ☆ sur une plante pour l'ajouter.</p>`}</section>`;
   }
 
@@ -228,6 +244,96 @@
         <p>Application libre et gratuite, utilisable sans connexion une fois ouverte. Sur téléphone, utilisez « Ajouter à l'écran d'accueil » pour l'installer.</p>
       </section>`;
   }
+
+  // ---------- impression ----------
+  const PAGES = {
+    a4: "@page { size: A4; margin: 14mm; }",
+    a5: "@page { size: A5; margin: 9mm; }",
+    cartes: "@page { size: A4 portrait; margin: 10mm; }"
+  };
+
+  // Première phrase d'un texte, coupée à n caractères au besoin
+  function court(t, n) {
+    const phrase = String(t || "").split(/(?<=[.!?])\s(?=[A-ZÀ-Ý])/)[0];
+    return phrase.length <= n ? phrase : phrase.slice(0, n).replace(/[\s,;:—-]+\S*$/, "") + "…";
+  }
+
+  function carteImpression(p) {
+    const ph = PHOTOS[p.id];
+    const lignes = p.parties.filter((x) => x.mois && x.mois.length).slice(0, 2);
+    const recolte = p.importee || !lignes.length
+      ? `<p class="c-petit">S'achète séché : ${esc(p.parties.map((x) => x.partie).join(", ").toLowerCase())}.</p>`
+      : lignes.map((x) => `
+          <div class="c-cal"><span>${esc(court(x.partie, 34))}</span>
+            <div>${MOIS_COURT.map((m, i) => `<i class="${x.mois.includes(i + 1) ? "on" : ""}">${m}</i>`).join("")}</div></div>`).join("");
+    return `
+      <div class="paire">
+        <section class="face recto">
+          ${ph ? `<img src="${esc(ph.src)}" alt="">` : `<div class="c-sans-photo">🌿</div>`}
+          <div class="c-identite">
+            <h2>${esc(p.nom)}</h2>
+            <p class="c-latin">${esc(p.latin)}</p>
+            <p class="c-famille">${esc(p.famille)}</p>
+            <p class="c-desc">${esc(court(p.description, 150))}</p>
+            <div class="c-tags">${p.proprietes.slice(0, 4).map((k) => `<span>${esc(PROPRIETES[k] || k)}</span>`).join("")}</div>
+          </div>
+          <p class="c-pied">${p.libre ? "✓ Vente libre" : "Pharmacie"} · L'herboristerie de Luna</p>
+        </section>
+        <section class="face verso">
+          <h3>${esc(p.nom)}</h3>
+          <h4>${p.importee ? "Partie utilisée" : "Récolte"}</h4>
+          ${recolte}
+          <h4>Usages</h4>
+          <ul>${p.usages.slice(0, 3).map((u) => `<li>${esc(court(u, 105))}</li>`).join("")}</ul>
+          ${p.preparation ? `<h4>Préparation</h4><p>${esc(court(p.preparation, 120))}</p>` : ""}
+          <div class="c-alerte">
+            <h4>Précautions</h4>
+            <ul>${p.precautions.slice(0, 2).map((u) => `<li>${esc(court(u, 175))}</li>`).join("")}</ul>
+          </div>
+          ${p.confusions ? `<p class="c-confusion">⚠ ${esc(court(p.confusions, 110))}</p>` : ""}
+          <p class="c-pied">Usage traditionnel · ne remplace pas un avis médical</p>
+        </section>
+      </div>`;
+  }
+
+  async function imprimer(format, ids) {
+    document.getElementById("style-page")?.remove();
+    const st = document.createElement("style");
+    st.id = "style-page";
+    st.textContent = PAGES[format];
+    document.head.appendChild(st);
+    document.documentElement.dataset.impression = format;
+    if (format === "cartes") {
+      const liste = ids.map((id) => PLANTES.find((p) => p.id === id)).filter(Boolean);
+      if (liste.length > 20 && !confirm(`${liste.length} cartes, soit environ ${Math.ceil(liste.length / 2)} pages A4. Continuer ?`)) {
+        finImpression();
+        return;
+      }
+      let zone = document.getElementById("zone-cartes");
+      if (!zone) {
+        zone = document.createElement("div");
+        zone.id = "zone-cartes";
+        document.body.appendChild(zone);
+      }
+      zone.innerHTML = liste.map(carteImpression).join("");
+      await Promise.all([...zone.querySelectorAll("img")].map((i) => i.decode().catch(() => {})));
+    }
+    window.print();
+  }
+
+  function finImpression() {
+    delete document.documentElement.dataset.impression;
+    document.getElementById("style-page")?.remove();
+    const zone = document.getElementById("zone-cartes");
+    if (zone) zone.innerHTML = "";
+  }
+  window.addEventListener("afterprint", finImpression);
+
+  app.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-imprimer]");
+    if (!b) return;
+    imprimer(b.dataset.imprimer, (b.dataset.ids || "").split(",").filter(Boolean));
+  });
 
   // ---------- routeur ----------
   function router() {

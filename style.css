@@ -149,18 +149,24 @@ figcaption { font-size: .75rem; color: var(--doux); margin-top: .4rem; }
 .statut-libre { background: var(--vert-clair); }
 .statut-pharma { background: #efeee9; color: var(--doux); }
 .note-importee { color: var(--doux); font-style: italic; }
-.imprimer {
-  margin-left: auto; font: inherit; font-size: .88rem; cursor: pointer; flex: none;
-  border: 1px solid var(--vert); color: var(--vert); background: var(--papier); border-radius: 999px; padding: .35rem .8rem;
+.impression { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; margin: .2rem 0 .6rem; font-size: .85rem; color: var(--doux); }
+.impression button, .bouton-cartes {
+  font: inherit; cursor: pointer; border: 1px solid var(--vert); color: var(--vert);
+  background: var(--papier); border-radius: 999px; padding: .25rem .75rem;
 }
-.imprimer:hover { background: var(--vert-clair); }
+.impression button:hover, .bouton-cartes:hover { background: var(--vert-clair); }
+.barre-liste { display: flex; align-items: center; justify-content: space-between; gap: .8rem; flex-wrap: wrap; margin: .3rem 0 .8rem; }
+.barre-liste .compteur, .barre-liste .titre-page { margin: 0; }
+.bouton-cartes { font-size: .85rem; }
+.bouton-cartes[hidden] { display: none; }
+#zone-cartes { display: none; }
 .imprime-seulement { display: none; }
 
 /* Impression d'une fiche */
 @media print {
   :root { font-size: 11pt; }
   body { background: #fff; }
-  .entete, .pied, .bandeau, .retour, .favori, .imprimer, figcaption a { display: none !important; }
+  .entete, .pied, .bandeau, .retour, .favori, .impression, .barre-liste, figcaption a { display: none !important; }
   main { padding: 0; max-width: none; }
   .fiche-haut { grid-template-columns: 38% 1fr; gap: 1rem; }
   .fiche-photo { max-height: 7cm; box-shadow: none; }
@@ -171,3 +177,59 @@ figcaption { font-size: .75rem; color: var(--doux); margin-top: .4rem; }
   .imprime-seulement { display: block; }
   a { color: inherit; text-decoration: none; }
 }
+
+/* Impression A5 : même fiche, plus compacte */
+@media print {
+  html[data-impression="a5"] { font-size: 8.5pt; }
+  html[data-impression="a5"] .fiche-haut { grid-template-columns: 34% 1fr; gap: .7rem; }
+  html[data-impression="a5"] .fiche-photo { max-height: 4.5cm; }
+  html[data-impression="a5"] .titre-ligne h1 { font-size: 1.6rem; }
+  html[data-impression="a5"] .bloc { padding: .35rem .6rem; margin: .4rem 0; }
+  html[data-impression="a5"] .liste li { margin: .15rem 0; }
+  html[data-impression="a5"] .cal-ligne { grid-template-columns: 30mm 1fr; }
+  html[data-impression="a5"] .cal-mois span { padding: .1rem 0; font-size: .7rem; }
+}
+
+/* Impression en cartes : recto + verso côte à côte, à découper puis plier au milieu */
+@media print {
+  html[data-impression="cartes"] body > *:not(#zone-cartes) { display: none !important; }
+  html[data-impression="cartes"] #zone-cartes { display: block; }
+}
+#zone-cartes {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 6.6pt; line-height: 1.3; color: #2b2b26;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+#zone-cartes .paire {
+  display: flex; width: 140mm; height: 120mm; margin: 0 auto 8mm; break-inside: avoid; page-break-inside: avoid;
+  border: .25mm dashed #999;
+}
+#zone-cartes .face { width: 70mm; height: 120mm; overflow: hidden; position: relative; box-sizing: border-box; }
+#zone-cartes .recto { border-right: .25mm dashed #bbb; background: #faf8f2; }
+#zone-cartes .recto img, #zone-cartes .c-sans-photo { display: block; width: 70mm; height: 66mm; object-fit: cover; background: #e7efe2; }
+#zone-cartes .c-sans-photo { display: grid; place-items: center; font-size: 30pt; }
+#zone-cartes .c-identite { padding: 3mm 4mm 0; }
+#zone-cartes h2 { font-family: Georgia, serif; color: #3f5f3a; font-size: 13pt; line-height: 1.1; margin: 0 0 1mm; }
+#zone-cartes .c-latin { font-style: italic; color: #6b6a5f; font-size: 8pt; margin: 0; }
+#zone-cartes .c-famille { color: #6b6a5f; font-size: 7pt; margin: .5mm 0 2mm; }
+#zone-cartes .c-desc { font-size: 7pt; margin: 0 0 2mm; }
+#zone-cartes .c-tags { display: flex; flex-wrap: wrap; gap: 1mm; }
+#zone-cartes .c-tags span { background: #e7efe2; color: #3f5f3a; border-radius: 2mm; padding: .4mm 1.6mm; font-size: 6.5pt; }
+#zone-cartes .c-pied {
+  position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 1.5mm 4mm;
+  background: #3f5f3a; color: #fff; font-size: 6pt; text-align: center;
+}
+#zone-cartes .verso { padding: 3.5mm 4mm 9mm; background: #fff; }
+#zone-cartes h3 { font-family: Georgia, serif; color: #3f5f3a; font-size: 9.5pt; margin: 0 0 1.5mm; border-bottom: .3mm solid #8aa97c; padding-bottom: 1mm; }
+#zone-cartes h4 { font-size: 6.8pt; text-transform: uppercase; letter-spacing: .04em; color: #3f5f3a; margin: 2mm 0 .6mm; }
+#zone-cartes p { margin: 0 0 .8mm; }
+#zone-cartes ul { margin: 0; padding-left: 3mm; }
+#zone-cartes li { margin: 0 0 .5mm; }
+#zone-cartes .c-cal { margin-bottom: 1mm; }
+#zone-cartes .c-cal span { display: block; font-size: 6.2pt; }
+#zone-cartes .c-cal div { display: grid; grid-template-columns: repeat(12, 1fr); gap: .3mm; }
+#zone-cartes .c-cal i { font-style: normal; text-align: center; font-size: 5.5pt; background: #f0eee6; color: #6b6a5f; border-radius: .6mm; }
+#zone-cartes .c-cal i.on { background: #8aa97c; color: #fff; font-weight: 700; }
+#zone-cartes .c-petit { font-style: italic; color: #6b6a5f; }
+#zone-cartes .c-alerte { background: #fbeeea; border-left: .8mm solid #a23b2a; padding: .5mm 2mm 1mm; margin-top: 2mm; }
+#zone-cartes .c-alerte h4 { color: #a23b2a; margin-top: .8mm; }
+#zone-cartes .c-confusion { background: #fdf3e1; border-left: .8mm solid #9a5a00; padding: 1mm 2mm; margin-top: 1.5mm; color: #6b3f00; }
