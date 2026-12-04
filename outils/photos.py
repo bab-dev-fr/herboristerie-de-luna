@@ -1,4 +1,4 @@
-﻿"""Télécharge une photo libre par plante depuis Wikimedia Commons (via l'image
+"""Télécharge une photo libre par plante depuis Wikimedia Commons (via l'image
 principale de l'article Wikipédia) et écrit photos.js avec auteur et licence.
 
 Usage : python outils/photos.py   (depuis le dossier du projet)

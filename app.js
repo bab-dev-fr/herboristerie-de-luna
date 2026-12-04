@@ -22,7 +22,7 @@
   // ---------- utilitaires ----------
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const sansAccent = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  const moisDe = (p) => [...new Set(p.parties.flatMap((x) => x.mois))];
+  const moisDe = (p) => [...new Set(p.parties.flatMap((x) => x.mois || []))];
   const moisActuel = new Date().getMonth() + 1;
 
   function plage(mois) {
@@ -197,7 +197,7 @@
 
   function vueCalendrier() {
     const choisi = etat.mois || moisActuel;
-    const liste = PLANTES.flatMap((p) => p.parties.filter((x) => x.mois.includes(choisi)).map((x) => ({ p, x })))
+    const liste = PLANTES.flatMap((p) => p.parties.filter((x) => (x.mois || []).includes(choisi)).map((x) => ({ p, x })))
       .sort((a, b) => a.p.nom.localeCompare(b.p.nom, "fr"));
     app.innerHTML = `
       <section class="bloc">
