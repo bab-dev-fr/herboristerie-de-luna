@@ -1,6 +1,6 @@
 // Service worker : met toute l'application en cache pour l'utiliser sans connexion.
 // Pensez à changer VERSION à chaque mise à jour des fichiers.
-const VERSION = "luna-v9";
+const VERSION = "luna-v11";
 self.window = self;
 importScripts("photos.js");
 

@@ -160,6 +160,12 @@ figcaption { font-size: .75rem; color: var(--doux); margin-top: .4rem; }
 .bouton-cartes { font-size: .85rem; }
 .bouton-cartes[hidden] { display: none; }
 #zone-cartes { display: none; }
+body.apercu-cartes #zone-cartes { display: block; padding: 0 1rem 2rem; }
+@media screen { body.apercu-cartes #zone-cartes { overflow-x: auto; } }
+@media screen and (max-width: 760px) { body.apercu-cartes #zone-cartes .paire { zoom: .55; } }
+.apercu-barre h1 { margin: .2rem 0 .4rem; }
+.apercu-actions { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+body.apercu-cartes #zone-cartes .paire { box-shadow: var(--ombre); }
 .imprime-seulement { display: none; }
 
 /* Impression d'une fiche */
@@ -193,7 +199,8 @@ figcaption { font-size: .75rem; color: var(--doux); margin-top: .4rem; }
 /* Impression en cartes : recto + verso côte à côte, à découper puis plier au milieu */
 @media print {
   html[data-impression="cartes"] body > *:not(#zone-cartes) { display: none !important; }
-  html[data-impression="cartes"] #zone-cartes { display: block; }
+  html[data-impression="cartes"] #zone-cartes { display: block; padding: 0 !important; }
+  html[data-impression="cartes"] #zone-cartes .paire { box-shadow: none !important; }
 }
 #zone-cartes {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 7pt; line-height: 1.3; color: #2b2b26;

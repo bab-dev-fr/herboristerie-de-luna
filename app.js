@@ -301,9 +301,6 @@
 
   // Si le texte d'une face déborde, on allège pas à pas (jamais les précautions ni les confusions)
   function ajusterCartes(zone) {
-    zone.style.display = "block";
-    zone.style.position = "absolute";
-    zone.style.left = "-9999px";
     const etapes = [
       (f) => { f.querySelector(".c-photo").style.height = "38mm"; },
       (f) => { const u = f.querySelectorAll(".c-corps > ul li"); if (u.length > 1) u[u.length - 1].remove(); },
@@ -322,7 +319,6 @@
         etape(f);
       }
     });
-    zone.removeAttribute("style");
   }
 
   // Petite fenêtre pour choisir la couleur du dos des cartes
@@ -338,7 +334,7 @@
       d.innerHTML = `
         <form method="dialog">
           <h2>Dos des cartes</h2>
-          <p>${nombre} carte${nombre > 1 ? "s" : ""} · ${Math.ceil(nombre / 2)} page${nombre > 2 ? "s" : ""} A4 · imprimer en « taille réelle », découper, plier au milieu.</p>
+          <p>${nombre} carte${nombre > 1 ? "s" : ""} · ${Math.ceil(nombre / 2)} page${nombre > 2 ? "s" : ""} A4. Choisissez un dos : un aperçu s'affiche ensuite avant l'impression.</p>
           <div class="dos-choix">${Object.entries(DOS).map(([k, v]) => `
             <button value="${k}" class="${k === dernier ? "actif" : ""}"><img src="charte/dos-${k}.jpg" alt=""><span>${v}</span></button>`).join("")}</div>
           <button value="" class="annuler">Annuler</button>
@@ -352,40 +348,77 @@
     });
   }
 
-  async function imprimer(format, ids) {
+  function stylePage(format) {
     document.getElementById("style-page")?.remove();
     const st = document.createElement("style");
     st.id = "style-page";
     st.textContent = PAGES[format];
     document.head.appendChild(st);
     document.documentElement.dataset.impression = format;
+  }
+
+  async function imprimer(format, ids) {
     if (format === "cartes") {
-      const liste = ids.map((id) => PLANTES.find((p) => p.id === id)).filter(Boolean);
-      const dos = await choisirDos(liste.length);
-      if (!dos) {
-        finImpression();
-        return;
+      // On choisit le dos, puis on passe par la page d'aperçu des cartes
+      const dos = await choisirDos(ids.length);
+      if (dos) {
+        sessionStorage.setItem("herbier-cartes-retour", location.hash || "#/");
+        location.hash = `#/cartes/${dos}/${ids.join(",")}`;
       }
-      let zone = document.getElementById("zone-cartes");
-      if (!zone) {
-        zone = document.createElement("div");
-        zone.id = "zone-cartes";
-        document.body.appendChild(zone);
-      }
-      zone.innerHTML = liste.map((p) => carteImpression(p, dos)).join("");
-      await Promise.all([...zone.querySelectorAll("img")].map((i) => i.decode().catch(() => {})));
-      ajusterCartes(zone);
+      return;
     }
+    stylePage(format);
     window.print();
   }
 
   function finImpression() {
+    if (location.hash.startsWith("#/cartes/")) return; // l'aperçu reste affiché
     delete document.documentElement.dataset.impression;
     document.getElementById("style-page")?.remove();
-    const zone = document.getElementById("zone-cartes");
-    if (zone) zone.innerHTML = "";
   }
   window.addEventListener("afterprint", finImpression);
+
+  function quitterApercu() {
+    const zone = document.getElementById("zone-cartes");
+    if (zone) zone.remove();
+    document.body.classList.remove("apercu-cartes");
+    delete document.documentElement.dataset.impression;
+    document.getElementById("style-page")?.remove();
+  }
+
+  async function vueApercuCartes(dos, ids) {
+    if (!DOS[dos]) dos = "sapin";
+    const liste = ids.map((id) => PLANTES.find((p) => p.id === id)).filter(Boolean);
+    const retour = sessionStorage.getItem("herbier-cartes-retour") || "#/";
+    app.innerHTML = `
+      <section class="bloc apercu-barre">
+        <a href="${esc(retour)}" class="retour">← Retour</a>
+        <h1>Aperçu des cartes</h1>
+        <p>${liste.length} carte${liste.length > 1 ? "s" : ""} · ${Math.ceil(liste.length / 2)} page${liste.length > 2 ? "s" : ""} A4.
+          Dans la fenêtre d'impression, choisissez l'échelle <strong>« Par défaut »</strong> ou <strong>100 %</strong> (pas « Ajuster »), puis découpez sur les pointillés et pliez au milieu.</p>
+        <div class="apercu-actions">
+          <label>Dos <select id="apercu-dos">${Object.entries(DOS).map(([k, v]) => `<option value="${k}"${k === dos ? " selected" : ""}>${v}</option>`).join("")}</select></label>
+          <button type="button" class="bouton-cartes" id="apercu-imprimer">🖨 Imprimer les cartes</button>
+        </div>
+      </section>`;
+    stylePage("cartes");
+    document.body.classList.add("apercu-cartes");
+    let zone = document.getElementById("zone-cartes");
+    if (!zone) {
+      zone = document.createElement("div");
+      zone.id = "zone-cartes";
+      document.body.insertBefore(zone, document.querySelector(".pied"));
+    }
+    zone.innerHTML = liste.map((p) => carteImpression(p, dos)).join("");
+    await Promise.all([...zone.querySelectorAll("img")].map((i) => i.decode().catch(() => {})));
+    ajusterCartes(zone);
+    document.getElementById("apercu-dos").addEventListener("change", (e) => {
+      localStorage.setItem("herbier-dos", e.target.value);
+      location.replace(`#/cartes/${e.target.value}/${ids.join(",")}`);
+    });
+    document.getElementById("apercu-imprimer").addEventListener("click", () => window.print());
+    window.scrollTo(0, 0);
+  }
 
   app.addEventListener("click", (e) => {
     const b = e.target.closest("[data-imprimer]");
@@ -396,10 +429,12 @@
   // ---------- routeur ----------
   function router() {
     const h = location.hash.replace(/^#\/?/, "");
-    const [route, param] = h.split("/");
+    const [route, param, param2] = h.split("/");
     document.title = "L'herboristerie de Luna";
+    if (route !== "cartes") quitterApercu();
     document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("actif", a.dataset.nav === (route || "accueil") || (route === "plante" && a.dataset.nav === "accueil")));
-    if (route === "plante") vuePlante(decodeURIComponent(param || ""));
+    if (route === "cartes") vueApercuCartes(param, decodeURIComponent(param2 || "").split(",").filter(Boolean));
+    else if (route === "plante") vuePlante(decodeURIComponent(param || ""));
     else if (route === "calendrier") vueCalendrier();
     else if (route === "favoris") vueFavoris();
     else if (route === "apropos") vueAPropos();
