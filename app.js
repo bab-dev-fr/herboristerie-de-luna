@@ -1,0 +1,252 @@
+(() => {
+  "use strict";
+
+  const PLANTES = window.PLANTES || [];
+  const PROPRIETES = window.PROPRIETES || {};
+  const PHOTOS = window.PHOTOS || {};
+  const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  const MOIS_ABREGE = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+  const MOIS_COURT =["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+  const app = document.getElementById("app");
+
+  // ---------- état ----------
+  const etat = { recherche: "", propriete: "", mois: 0 };
+  const favoris = new Set(JSON.parse(localStorage.getItem("herbier-favoris") || "[]"));
+  const sauverFavoris = () => localStorage.setItem("herbier-favoris", JSON.stringify([...favoris]));
+
+  // ---------- utilitaires ----------
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const sansAccent = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const moisDe = (p) => [...new Set(p.parties.flatMap((x) => x.mois))];
+  const moisActuel = new Date().getMonth() + 1;
+
+  function plage(mois) {
+    // [5,6,7] -> "mai à juillet" ; gère les mois isolés
+    const m = [...mois].sort((a, b) => a - b);
+    if (m.length === 1) return MOIS[m[0] - 1];
+    const suite = m.every((v, i) => i === 0 || v === m[i - 1] + 1);
+    return suite ? `${MOIS[m[0] - 1]} à ${MOIS[m[m.length - 1] - 1]}` : m.map((x) => MOIS[x - 1]).join(", ");
+  }
+
+  function photo(p, classe) {
+    const ph = PHOTOS[p.id];
+    if (!ph) return `<div class="${classe} sans-photo" aria-hidden="true">🌿</div>`;
+    return `<img class="${classe}" src="${esc(ph.src)}" alt="${esc(p.nom)} (${esc(p.latin)})" loading="lazy">`;
+  }
+
+  function etiquettes(p) {
+    return p.proprietes.map((k) => `<span class="etiquette">${esc(PROPRIETES[k] || k)}</span>`).join("");
+  }
+
+  function boutonFavori(p) {
+    const on = favoris.has(p.id);
+    return `<button type="button" class="favori${on ? " actif" : ""}" data-favori="${p.id}" aria-pressed="${on}" title="${on ? "Retirer des favoris" : "Ajouter aux favoris"}">${on ? "★" : "☆"}</button>`;
+  }
+
+  function carte(p) {
+    const recolte = moisDe(p).includes(moisActuel);
+    return `
+      <article class="carte">
+        <a href="#/plante/${p.id}" class="carte-lien">
+          ${photo(p, "carte-photo")}
+          <div class="carte-texte">
+            <h2>${esc(p.nom)}</h2>
+            <p class="latin">${esc(p.latin)}</p>
+            <div class="etiquettes">${etiquettes(p)}</div>
+            ${recolte ? `<p class="maintenant">À récolter ce mois-ci</p>` : ""}
+          </div>
+        </a>
+        ${boutonFavori(p)}
+      </article>`;
+  }
+
+  // ---------- vues ----------
+  function filtrer() {
+    const q = sansAccent(etat.recherche.trim());
+    return PLANTES.filter((p) => {
+      if (etat.propriete && !p.proprietes.includes(etat.propriete)) return false;
+      if (etat.mois && !moisDe(p).includes(etat.mois)) return false;
+      if (!q) return true;
+      const texte = sansAccent([p.nom, p.latin, p.famille, ...p.autresNoms, ...p.usages, ...p.proprietes.map((k) => PROPRIETES[k])].join(" "));
+      return texte.includes(q);
+    }).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+  }
+
+  function vueAccueil() {
+    const options = Object.entries(PROPRIETES).map(([k, v]) => `<option value="${k}"${etat.propriete === k ? " selected" : ""}>${esc(v)}</option>`).join("");
+    const optMois = MOIS.map((m, i) => `<option value="${i + 1}"${etat.mois === i + 1 ? " selected" : ""}>${m}${i + 1 === moisActuel ? " (ce mois-ci)" : ""}</option>`).join("");
+    app.innerHTML = `
+      <section class="filtres" aria-label="Recherche et filtres">
+        <input type="search" id="recherche" placeholder="Rechercher une plante, un nom latin, un usage…" value="${esc(etat.recherche)}" autocomplete="off">
+        <div class="selecteurs">
+          <label>Pour <select id="propriete"><option value="">tous les usages</option>${options}</select></label>
+          <label>Récolte en <select id="mois"><option value="0">toute l'année</option>${optMois}</select></label>
+        </div>
+      </section>
+      <p class="compteur" id="compteur" aria-live="polite"></p>
+      <section class="grille" id="grille"></section>`;
+    majGrille();
+    const r = document.getElementById("recherche");
+    r.addEventListener("input", () => { etat.recherche = r.value; majGrille(); });
+    document.getElementById("propriete").addEventListener("change", (e) => { etat.propriete = e.target.value; majGrille(); });
+    document.getElementById("mois").addEventListener("change", (e) => { etat.mois = Number(e.target.value); majGrille(); });
+  }
+
+  function majGrille() {
+    const liste = filtrer();
+    document.getElementById("compteur").textContent = `${liste.length} plante${liste.length > 1 ? "s" : ""}`;
+    document.getElementById("grille").innerHTML = liste.length
+      ? liste.map(carte).join("")
+      : `<p class="vide">Aucune plante ne correspond. Essayez un autre mot ou retirez un filtre.</p>`;
+  }
+
+  function calendrierPlante(p) {
+    const lignes = p.parties.map((x) => `
+      <div class="cal-ligne">
+        <span class="cal-nom">${esc(x.partie)}</span>
+        <div class="cal-mois">${MOIS_COURT.map((m, i) => `<span class="${x.mois.includes(i + 1) ? "on" : ""}${i + 1 === moisActuel ? " courant" : ""}" title="${MOIS[i]}">${m}</span>`).join("")}</div>
+      </div>`).join("");
+    return `<div class="calendrier">${lignes}</div>`;
+  }
+
+  function vuePlante(id) {
+    const p = PLANTES.find((x) => x.id === id);
+    if (!p) { app.innerHTML = `<p class="vide">Plante introuvable. <a href="#/">Retour à la liste</a></p>`; return; }
+    const ph = PHOTOS[p.id];
+    const credit = ph ? `<figcaption>Photo : ${esc(ph.auteur)} — ${ph.licenceUrl ? `<a href="${esc(ph.licenceUrl)}" target="_blank" rel="noopener">${esc(ph.licence)}</a>` : esc(ph.licence)} — <a href="${esc(ph.page)}" target="_blank" rel="noopener">Wikimedia Commons</a></figcaption>` : "";
+    document.title = `${p.nom} — Herbier`;
+    app.innerHTML = `
+      <article class="fiche">
+        <a href="#/" class="retour">← Toutes les plantes</a>
+        <div class="fiche-haut">
+          <figure class="fiche-figure">${photo(p, "fiche-photo")}${credit}</figure>
+          <div class="fiche-identite">
+            <div class="titre-ligne"><h1>${esc(p.nom)}</h1>${boutonFavori(p)}</div>
+            <p class="latin grand">${esc(p.latin)}</p>
+            <p class="famille">Famille des ${esc(p.famille)}${p.autresNoms.length ? ` · Aussi appelée : ${p.autresNoms.map(esc).join(", ")}` : ""}</p>
+            <p>${esc(p.description)}</p>
+            <div class="etiquettes">${etiquettes(p)}</div>
+          </div>
+        </div>
+
+        <section class="bloc">
+          <h2>Récolte</h2>
+          ${calendrierPlante(p)}
+          <ul class="liste">${p.parties.map((x) => `<li><strong>${esc(x.partie)}</strong> (${plage(x.mois)}) : ${esc(x.conseil)}</li>`).join("")}</ul>
+          <p><strong>Séchage :</strong> ${esc(p.sechage)}</p>
+        </section>
+
+        ${p.confusions ? `<section class="bloc alerte-confusion"><h2>⚠ Risque de confusion</h2><p>${esc(p.confusions)}</p></section>` : ""}
+
+        <section class="bloc">
+          <h2>Propriétés et usages</h2>
+          <ul class="liste">${p.usages.map((u) => `<li>${esc(u)}</li>`).join("")}</ul>
+          <p><strong>Préparation :</strong> ${esc(p.preparation)}</p>
+        </section>
+
+        <section class="bloc alerte-precaution">
+          <h2>Précautions</h2>
+          <ul class="liste">${p.precautions.map((u) => `<li>${esc(u)}</li>`).join("")}</ul>
+        </section>
+
+        <p class="note">Usages traditionnels d'après les monographies de l'Agence européenne du médicament (EMA) et la littérature de référence. Cette fiche ne remplace pas un avis médical.</p>
+      </article>`;
+    window.scrollTo(0, 0);
+  }
+
+  function vueCalendrier() {
+    const choisi = etat.mois || moisActuel;
+    const liste = PLANTES.flatMap((p) => p.parties.filter((x) => x.mois.includes(choisi)).map((x) => ({ p, x })))
+      .sort((a, b) => a.p.nom.localeCompare(b.p.nom, "fr"));
+    app.innerHTML = `
+      <section class="bloc">
+        <h1>Que récolter en ${MOIS[choisi - 1]} ?</h1>
+        <div class="mois-boutons">${MOIS.map((m, i) => `<button type="button" data-mois="${i + 1}" class="${i + 1 === choisi ? "actif" : ""}">${MOIS_ABREGE[i]}</button>`).join("")}</div>
+        ${liste.length ? `<ul class="recolte-liste">${liste.map(({ p, x }) => `
+          <li><a href="#/plante/${p.id}">${photo(p, "mini-photo")}<span><strong>${esc(p.nom)}</strong><br><small>${esc(x.partie)}</small></span></a></li>`).join("")}</ul>`
+          : `<p class="vide">Rien à récolter ce mois-ci parmi les plantes de l'herbier.</p>`}
+        <p class="note">Périodes indicatives pour la France tempérée de plaine : avancez ou retardez selon votre région, l'altitude et l'année.</p>
+      </section>`;
+    app.querySelectorAll("[data-mois]").forEach((b) => b.addEventListener("click", () => { etat.mois = Number(b.dataset.mois); vueCalendrier(); }));
+  }
+
+  function vueFavoris() {
+    const liste = PLANTES.filter((p) => favoris.has(p.id)).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+    app.innerHTML = `
+      <h1 class="titre-page">Mes favoris</h1>
+      <section class="grille">${liste.length ? liste.map(carte).join("") : `<p class="vide">Aucun favori pour l'instant. Touchez ☆ sur une plante pour l'ajouter.</p>`}</section>`;
+  }
+
+  function vueAPropos() {
+    const credits = PLANTES.filter((p) => PHOTOS[p.id]).map((p) => {
+      const ph = PHOTOS[p.id];
+      return `<li>${esc(p.nom)} : ${esc(ph.auteur)}, ${esc(ph.licence)} — <a href="${esc(ph.page)}" target="_blank" rel="noopener">source</a></li>`;
+    }).join("");
+    app.innerHTML = `
+      <section class="bloc">
+        <h1>À propos</h1>
+        <p>Cet herbier rassemble des fiches pratiques sur des plantes médicinales courantes en France : comment les reconnaître, quand et comment les récolter, à quoi elles servent traditionnellement et quelles précautions prendre.</p>
+        <h2>Avertissement</h2>
+        <ul class="liste">
+          <li>Les informations sont données à titre éducatif et ne remplacent pas l'avis d'un médecin, d'un pharmacien ou d'un herboriste.</li>
+          <li>Demandez toujours conseil en cas de grossesse, d'allaitement, pour un enfant, une personne âgée, ou si vous prenez un traitement.</li>
+          <li>Ne consommez jamais une plante sauvage sans être certain de son identité : certaines plantes mortelles ressemblent à des plantes médicinales.</li>
+          <li>Ne cueillez pas au bord des routes, dans les champs traités ou les zones polluées, et respectez les espèces protégées : ne prélevez qu'une petite partie de chaque station.</li>
+        </ul>
+        <h2>Sources</h2>
+        <ul class="liste">
+          <li>Agence européenne du médicament (EMA), Comité des médicaments à base de plantes (HMPC) : monographies communautaires.</li>
+          <li>ESCOP, monographies des plantes médicinales.</li>
+          <li>Pharmacopée française, liste A des plantes médicinales.</li>
+        </ul>
+        <h2>Crédits photos</h2>
+        <ul class="liste petit">${credits || "<li>Aucune photo.</li>"}</ul>
+        <p>Application libre et gratuite, utilisable sans connexion une fois ouverte. Sur téléphone, utilisez « Ajouter à l'écran d'accueil » pour l'installer.</p>
+      </section>`;
+  }
+
+  // ---------- routeur ----------
+  function router() {
+    const h = location.hash.replace(/^#\/?/, "");
+    const [route, param] = h.split("/");
+    document.title = "Herbier — plantes médicinales";
+    document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("actif", a.dataset.nav === (route || "accueil") || (route === "plante" && a.dataset.nav === "accueil")));
+    if (route === "plante") vuePlante(decodeURIComponent(param || ""));
+    else if (route === "calendrier") vueCalendrier();
+    else if (route === "favoris") vueFavoris();
+    else if (route === "apropos") vueAPropos();
+    else vueAccueil();
+  }
+
+  // Favoris : délégation d'événement (fonctionne sur toutes les vues)
+  app.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-favori]");
+    if (!b) return;
+    e.preventDefault();
+    const id = b.dataset.favori;
+    favoris.has(id) ? favoris.delete(id) : favoris.add(id);
+    sauverFavoris();
+    const on = favoris.has(id);
+    b.classList.toggle("actif", on);
+    b.textContent = on ? "★" : "☆";
+    b.setAttribute("aria-pressed", on);
+    b.title = on ? "Retirer des favoris" : "Ajouter aux favoris";
+    if (location.hash.startsWith("#/favoris")) vueFavoris();
+  });
+
+  // Avertissement à la première visite
+  const bandeau = document.getElementById("avertissement");
+  if (!localStorage.getItem("herbier-avertissement")) bandeau.hidden = false;
+  document.getElementById("ok-avertissement").addEventListener("click", () => {
+    localStorage.setItem("herbier-avertissement", "1");
+    bandeau.hidden = true;
+  });
+
+  window.addEventListener("hashchange", router);
+  router();
+
+  // Fonctionnement hors connexion
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+})();

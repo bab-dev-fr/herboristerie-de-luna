@@ -1,0 +1,16 @@
+{
+  "name": "Herbier — plantes médicinales",
+  "short_name": "Herbier",
+  "description": "Fiches de plantes médicinales : photos, récolte, propriétés et précautions.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#faf8f2",
+  "theme_color": "#3f5f3a",
+  "icons": [
+    { "src": "icone.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

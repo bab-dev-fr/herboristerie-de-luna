@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Herbier — plantes médicinales</title>
+  <meta name="description" content="Fiches de plantes médicinales : photos, période de récolte, propriétés en phytothérapie et précautions.">
+  <meta name="theme-color" content="#3f5f3a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icone.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icone-192.png">
+  <link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+  <header class="entete">
+    <a href="#/" class="logo" aria-label="Accueil">
+      <img src="icone.svg" alt="" width="32" height="32">
+      <span>Herbier</span>
+    </a>
+    <nav class="nav">
+      <a href="#/" data-nav="accueil">Plantes</a>
+      <a href="#/calendrier" data-nav="calendrier">Calendrier</a>
+      <a href="#/favoris" data-nav="favoris">Favoris</a>
+      <a href="#/apropos" data-nav="apropos">À propos</a>
+    </nav>
+  </header>
+
+  <div id="avertissement" class="bandeau" hidden>
+    <p><strong>Information, pas ordonnance.</strong> Ces fiches présentent des usages traditionnels. Elles ne remplacent pas l'avis d'un médecin ou d'un pharmacien, surtout en cas de grossesse, d'allaitement, pour un enfant ou avec un traitement en cours. Ne cueillez jamais une plante dont vous n'êtes pas certain.</p>
+    <button type="button" id="ok-avertissement">J'ai compris</button>
+  </div>
+
+  <main id="app" tabindex="-1"></main>
+
+  <footer class="pied">
+    Photos : Wikimedia Commons (auteurs et licences sur chaque fiche) · Sources : EMA, ESCOP, Pharmacopée française
+  </footer>
+
+  <script src="data.js?v=2"></script>
+  <script src="photos.js?v=2"></script>
+  <script src="app.js?v=2"></script>
+</body>
+</html>
