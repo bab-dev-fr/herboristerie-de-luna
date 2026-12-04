@@ -87,6 +87,10 @@
     const options = Object.entries(PROPRIETES).map(([k, v]) => `<option value="${k}"${etat.propriete === k ? " selected" : ""}>${esc(v)}</option>`).join("");
     const optMois = MOIS.map((m, i) => `<option value="${i + 1}"${etat.mois === i + 1 ? " selected" : ""}>${m}${i + 1 === moisActuel ? " (ce mois-ci)" : ""}</option>`).join("");
     app.innerHTML = `
+      <header class="accueil">
+        <img src="charte/logo-rond.jpg" alt="L'herboristerie de Luna" class="logo-rond">
+        <p>Plantes médicinales : reconnaître, récolter, utiliser avec prudence.</p>
+      </header>
       <section class="filtres" aria-label="Recherche et filtres">
         <input type="search" id="recherche" placeholder="Rechercher une plante, un nom latin, un usage…" value="${esc(etat.recherche)}" autocomplete="off">
         <div class="selecteurs">
@@ -143,6 +147,7 @@
     document.title = `${p.nom} — L'herboristerie de Luna`;
     app.innerHTML = `
       <article class="fiche">
+        <img src="charte/logo-rond.jpg" alt="" class="imprime-seulement logo-impression">
         <a href="#/" class="retour">← Toutes les plantes</a>
         <div class="fiche-haut">
           <figure class="fiche-figure">${photo(p, "fiche-photo")}${credit}</figure>
@@ -152,7 +157,7 @@
               <span>🖨 Imprimer :</span>
               <button type="button" data-imprimer="a4" title="Fiche complète sur une page A4">A4</button>
               <button type="button" data-imprimer="a5" title="Fiche complète au format A5 (demi-page)">A5</button>
-              <button type="button" data-imprimer="cartes" data-ids="${p.id}" title="Carte à jouer 7 × 12 cm, à découper et plier">Carte</button>
+              <button type="button" data-imprimer="cartes" data-ids="${p.id}" title="Carte à jouer 8,8 × 11,8 cm avec dos illustré, à découper et plier">Carte</button>
             </div>
             <p class="latin grand">${esc(p.latin)}</p>
             <p class="famille">Famille des ${esc(p.famille)}${p.autresNoms.length ? ` · Aussi appelée : ${p.autresNoms.map(esc).join(", ")}` : ""}</p>
@@ -258,42 +263,93 @@
     return phrase.length <= n ? phrase : phrase.slice(0, n).replace(/[\s,;:—-]+\S*$/, "") + "…";
   }
 
-  function carteImpression(p) {
+  const DOS = {
+    sapin: "Vert sapin", creme: "Crème", sauge: "Sauge", bleu: "Bleu", rose: "Rose", ocre: "Ocre"
+  };
+
+  function carteImpression(p, dos) {
     const ph = PHOTOS[p.id];
     const lignes = p.parties.filter((x) => x.mois && x.mois.length).slice(0, 2);
     const recolte = p.importee || !lignes.length
       ? `<p class="c-petit">S'achète séché : ${esc(p.parties.map((x) => x.partie).join(", ").toLowerCase())}.</p>`
       : lignes.map((x) => `
-          <div class="c-cal"><span>${esc(court(x.partie, 34))}</span>
+          <div class="c-cal"><span>${esc(court(x.partie, 40))}</span>
             <div>${MOIS_COURT.map((m, i) => `<i class="${x.mois.includes(i + 1) ? "on" : ""}">${m}</i>`).join("")}</div></div>`).join("");
     return `
       <div class="paire">
         <section class="face recto">
-          ${ph ? `<img src="${esc(ph.src)}" alt="">` : `<div class="c-sans-photo">🌿</div>`}
-          <div class="c-identite">
+          <div class="c-photo">${ph ? `<img src="${esc(ph.src)}" alt="">` : `<div class="c-sans-photo">🌿</div>`}</div>
+          <div class="c-corps">
             <h2>${esc(p.nom)}</h2>
-            <p class="c-latin">${esc(p.latin)}</p>
-            <p class="c-famille">${esc(p.famille)}</p>
-            <p class="c-desc">${esc(court(p.description, 150))}</p>
-            <div class="c-tags">${p.proprietes.slice(0, 4).map((k) => `<span>${esc(PROPRIETES[k] || k)}</span>`).join("")}</div>
+            <p class="c-latin">${esc(p.latin)} <span>· ${esc(p.famille)}</span></p>
+            <div class="c-tags">${p.proprietes.slice(0, 3).map((k) => `<span>${esc(PROPRIETES[k] || k)}</span>`).join("")}<span class="c-statut">${p.libre ? "✓ Vente libre" : "Pharmacie"}</span></div>
+            <h4>${p.importee ? "Partie utilisée" : "Récolte"}</h4>
+            ${recolte}
+            <h4>Usages</h4>
+            <ul>${p.usages.slice(0, 2).map((u) => `<li>${esc(court(u, 110))}</li>`).join("")}</ul>
+            <div class="c-alerte">
+              <h4>Précautions</h4>
+              <ul>${p.precautions.slice(0, 2).map((u) => `<li>${esc(court(u, 150))}</li>`).join("")}</ul>
+            </div>
+            ${p.confusions ? `<p class="c-confusion">⚠ ${esc(court(p.confusions, 105))}</p>` : ""}
           </div>
-          <p class="c-pied">${p.libre ? "✓ Vente libre" : "Pharmacie"} · L'herboristerie de Luna</p>
+          <p class="c-pied">L'herboristerie de Luna · ne remplace pas un avis médical</p>
         </section>
-        <section class="face verso">
-          <h3>${esc(p.nom)}</h3>
-          <h4>${p.importee ? "Partie utilisée" : "Récolte"}</h4>
-          ${recolte}
-          <h4>Usages</h4>
-          <ul>${p.usages.slice(0, 3).map((u) => `<li>${esc(court(u, 105))}</li>`).join("")}</ul>
-          ${p.preparation ? `<h4>Préparation</h4><p>${esc(court(p.preparation, 120))}</p>` : ""}
-          <div class="c-alerte">
-            <h4>Précautions</h4>
-            <ul>${p.precautions.slice(0, 2).map((u) => `<li>${esc(court(u, 175))}</li>`).join("")}</ul>
-          </div>
-          ${p.confusions ? `<p class="c-confusion">⚠ ${esc(court(p.confusions, 110))}</p>` : ""}
-          <p class="c-pied">Usage traditionnel · ne remplace pas un avis médical</p>
-        </section>
+        <section class="face dos"><img src="charte/dos-${dos}.jpg" alt=""></section>
       </div>`;
+  }
+
+  // Si le texte d'une face déborde, on allège pas à pas (jamais les précautions ni les confusions)
+  function ajusterCartes(zone) {
+    zone.style.display = "block";
+    zone.style.position = "absolute";
+    zone.style.left = "-9999px";
+    const etapes = [
+      (f) => { f.querySelector(".c-photo").style.height = "38mm"; },
+      (f) => { const u = f.querySelectorAll(".c-corps > ul li"); if (u.length > 1) u[u.length - 1].remove(); },
+      (f) => { f.querySelector(".c-photo").style.height = "31mm"; },
+      (f) => { const c = f.querySelectorAll(".c-cal"); if (c.length > 1) c[c.length - 1].remove(); },
+      (f) => { f.querySelector(".c-corps").style.fontSize = "6.4pt"; },
+      (f) => { f.querySelector(".c-photo").style.height = "24mm"; }
+    ];
+    const deborde = (f) => {
+      const dernier = [...f.querySelector(".c-corps").children].pop();
+      return dernier.getBoundingClientRect().bottom > f.querySelector(".c-pied").getBoundingClientRect().top - 2;
+    };
+    zone.querySelectorAll(".recto").forEach((f) => {
+      for (const etape of etapes) {
+        if (!deborde(f)) break;
+        etape(f);
+      }
+    });
+    zone.removeAttribute("style");
+  }
+
+  // Petite fenêtre pour choisir la couleur du dos des cartes
+  function choisirDos(nombre) {
+    return new Promise((resolve) => {
+      let d = document.getElementById("choix-dos");
+      if (!d) {
+        d = document.createElement("dialog");
+        d.id = "choix-dos";
+        document.body.appendChild(d);
+      }
+      const dernier = localStorage.getItem("herbier-dos") || "sapin";
+      d.innerHTML = `
+        <form method="dialog">
+          <h2>Dos des cartes</h2>
+          <p>${nombre} carte${nombre > 1 ? "s" : ""} · ${Math.ceil(nombre / 2)} page${nombre > 2 ? "s" : ""} A4 · imprimer en « taille réelle », découper, plier au milieu.</p>
+          <div class="dos-choix">${Object.entries(DOS).map(([k, v]) => `
+            <button value="${k}" class="${k === dernier ? "actif" : ""}"><img src="charte/dos-${k}.jpg" alt=""><span>${v}</span></button>`).join("")}</div>
+          <button value="" class="annuler">Annuler</button>
+        </form>`;
+      d.addEventListener("close", () => {
+        if (d.returnValue) localStorage.setItem("herbier-dos", d.returnValue);
+        resolve(d.returnValue || null);
+      }, { once: true });
+      d.returnValue = "";
+      d.showModal();
+    });
   }
 
   async function imprimer(format, ids) {
@@ -305,7 +361,8 @@
     document.documentElement.dataset.impression = format;
     if (format === "cartes") {
       const liste = ids.map((id) => PLANTES.find((p) => p.id === id)).filter(Boolean);
-      if (liste.length > 20 && !confirm(`${liste.length} cartes, soit environ ${Math.ceil(liste.length / 2)} pages A4. Continuer ?`)) {
+      const dos = await choisirDos(liste.length);
+      if (!dos) {
         finImpression();
         return;
       }
@@ -315,8 +372,9 @@
         zone.id = "zone-cartes";
         document.body.appendChild(zone);
       }
-      zone.innerHTML = liste.map(carteImpression).join("");
+      zone.innerHTML = liste.map((p) => carteImpression(p, dos)).join("");
       await Promise.all([...zone.querySelectorAll("img")].map((i) => i.decode().catch(() => {})));
+      ajusterCartes(zone);
     }
     window.print();
   }
