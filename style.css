@@ -201,7 +201,26 @@ body.apercu-cartes #zone-cartes .paire { box-shadow: var(--ombre); }
   html[data-impression="cartes"] body > *:not(#zone-cartes) { display: none !important; }
   html[data-impression="cartes"] #zone-cartes { display: block; padding: 0 !important; }
   html[data-impression="cartes"] #zone-cartes .paire { box-shadow: none !important; }
+
+  /* Une carte par page (pour un imprimeur) : les rectos, ou un seul verso */
+  html[data-impression="rectos"] body > *:not(#zone-cartes),
+  html[data-impression="verso"] body > *:not(#zone-cartes) { display: none !important; }
+  html[data-impression="rectos"] #zone-cartes,
+  html[data-impression="verso"] #zone-cartes { display: block; padding: 0 !important; }
+  html[data-impression="rectos"] #zone-cartes .paire,
+  html[data-impression="verso"] #zone-cartes .paire {
+    width: 88mm; margin: 0; outline: none; box-shadow: none !important; break-after: page; page-break-after: always;
+  }
+  html[data-impression="rectos"] #zone-cartes .paire:last-child,
+  html[data-impression="verso"] #zone-cartes .paire { break-after: auto; page-break-after: auto; }
+  html[data-impression="rectos"] #zone-cartes .dos { display: none; }
+  html[data-impression="rectos"] #zone-cartes .recto { border-right: none; }
+  html[data-impression="verso"] #zone-cartes .paire:not(:first-child),
+  html[data-impression="verso"] #zone-cartes .recto { display: none; }
 }
+.apercu-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .8rem; margin-top: .8rem; }
+.apercu-modes > div { display: flex; flex-direction: column; gap: .35rem; }
+.apercu-modes small { color: var(--texte-doux, #6b6a5f); line-height: 1.35; }
 #zone-cartes {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 7pt; line-height: 1.3; color: #2b2b26;
   -webkit-print-color-adjust: exact; print-color-adjust: exact;

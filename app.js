@@ -254,7 +254,10 @@
   const PAGES = {
     a4: "@page { size: A4; margin: 14mm; }",
     a5: "@page { size: A5; margin: 9mm; }",
-    cartes: "@page { size: A4 portrait; margin: 10mm; }"
+    cartes: "@page { size: A4 portrait; margin: 10mm; }",
+    // Pour un imprimeur : une page = une carte (8,8 × 11,8 cm)
+    rectos: "@page { size: 88mm 118mm; margin: 0; }",
+    verso: "@page { size: 88mm 118mm; margin: 0; }"
   };
 
   // Première phrase d'un texte, coupée à n caractères au besoin
@@ -334,7 +337,7 @@
       d.innerHTML = `
         <form method="dialog">
           <h2>Dos des cartes</h2>
-          <p>${nombre} carte${nombre > 1 ? "s" : ""} · ${Math.ceil(nombre / 2)} page${nombre > 2 ? "s" : ""} A4. Choisissez un dos : un aperçu s'affiche ensuite avant l'impression.</p>
+          <p>${nombre} carte${nombre > 1 ? "s" : ""}. Choisissez un dos : un aperçu s'affiche ensuite, avec le choix entre une planche A4 à découper ou une carte par page.</p>
           <div class="dos-choix">${Object.entries(DOS).map(([k, v]) => `
             <button value="${k}" class="${k === dernier ? "actif" : ""}"><img src="charte/dos-${k}.jpg" alt=""><span>${v}</span></button>`).join("")}</div>
           <button value="" class="annuler">Annuler</button>
@@ -394,11 +397,23 @@
       <section class="bloc apercu-barre">
         <a href="${esc(retour)}" class="retour">← Retour</a>
         <h1>Aperçu des cartes</h1>
-        <p>${liste.length} carte${liste.length > 1 ? "s" : ""} · ${Math.ceil(liste.length / 2)} page${liste.length > 2 ? "s" : ""} A4.
-          Dans la fenêtre d'impression, choisissez l'échelle <strong>« Par défaut »</strong> ou <strong>100 %</strong> (pas « Ajuster »), puis découpez sur les pointillés et pliez au milieu.</p>
+        <p>${liste.length} carte${liste.length > 1 ? "s" : ""}. Dans la fenêtre d'impression, choisissez l'échelle <strong>« Par défaut »</strong> ou <strong>100 %</strong> (pas « Ajuster »).</p>
         <div class="apercu-actions">
           <label>Dos <select id="apercu-dos">${Object.entries(DOS).map(([k, v]) => `<option value="${k}"${k === dos ? " selected" : ""}>${v}</option>`).join("")}</select></label>
-          <button type="button" class="bouton-cartes" id="apercu-imprimer">🖨 Imprimer les cartes</button>
+        </div>
+        <div class="apercu-modes">
+          <div>
+            <button type="button" class="bouton-cartes" data-mode="cartes">🖨 Planche A4 à découper</button>
+            <small>Recto et verso côte à côte, ${Math.ceil(liste.length / 2)} page${liste.length > 2 ? "s" : ""} A4 : découpez sur les pointillés et pliez au milieu.</small>
+          </div>
+          <div>
+            <button type="button" class="bouton-cartes" data-mode="rectos">🖨 Rectos (1 par page)</button>
+            <small>Toutes les faces dans un seul fichier, ${liste.length} page${liste.length > 1 ? "s" : ""} au format de la carte (8,8 × 11,8 cm). Choisissez « Enregistrer au format PDF ».</small>
+          </div>
+          <div>
+            <button type="button" class="bouton-cartes" data-mode="verso">🖨 Verso (1 page)</button>
+            <small>Le dos choisi, seul sur une page au format de la carte.</small>
+          </div>
         </div>
       </section>`;
     stylePage("cartes");
@@ -410,13 +425,23 @@
       document.body.insertBefore(zone, document.querySelector(".pied"));
     }
     zone.innerHTML = liste.map((p) => carteImpression(p, dos)).join("");
-    await Promise.all([...zone.querySelectorAll("img")].map((i) => i.decode().catch(() => {})));
+    // On attend les photos (3 s au plus) avant de vérifier que le texte tient sur chaque carte
+    await Promise.race([
+      Promise.all([...zone.querySelectorAll("img")].map((i) => i.decode().catch(() => {}))),
+      new Promise((r) => setTimeout(r, 3000))
+    ]);
     ajusterCartes(zone);
     document.getElementById("apercu-dos").addEventListener("change", (e) => {
       localStorage.setItem("herbier-dos", e.target.value);
       location.replace(`#/cartes/${e.target.value}/${ids.join(",")}`);
     });
-    document.getElementById("apercu-imprimer").addEventListener("click", () => window.print());
+    app.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
+      ajusterCartes(zone);
+      stylePage(b.dataset.mode);
+      // Après l'impression, on revient à l'aperçu en planche
+      window.addEventListener("afterprint", () => stylePage("cartes"), { once: true });
+      window.print();
+    }));
     window.scrollTo(0, 0);
   }
 
