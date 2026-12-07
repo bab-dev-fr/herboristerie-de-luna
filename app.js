@@ -257,7 +257,9 @@
     cartes: "@page { size: A4 portrait; margin: 10mm; }",
     // Pour un imprimeur : une page = une carte (8,8 × 11,8 cm)
     rectos: "@page { size: 88mm 118mm; margin: 0; }",
-    verso: "@page { size: 88mm 118mm; margin: 0; }"
+    verso: "@page { size: 88mm 118mm; margin: 0; }",
+    // Avec fonds perdus de 3 mm tout autour, que l'imprimeur coupe
+    fonds: "@page { size: 94mm 124mm; margin: 0; }"
   };
 
   // Première phrase d'un texte, coupée à n caractères au besoin
@@ -279,7 +281,7 @@
           <div class="c-cal"><span>${esc(court(x.partie, 40))}</span>
             <div>${MOIS_COURT.map((m, i) => `<i class="${x.mois.includes(i + 1) ? "on" : ""}">${m}</i>`).join("")}</div></div>`).join("");
     return `
-      <div class="paire">
+      <div class="paire" style="--dos: url('charte/dos-${dos}.jpg')">
         <section class="face recto">
           <div class="c-photo">${ph ? `<img src="${esc(ph.src)}" alt="">` : `<div class="c-sans-photo">🌿</div>`}</div>
           <div class="c-corps">
@@ -351,13 +353,15 @@
     });
   }
 
-  function stylePage(format) {
+  function stylePage(format, fonds = false) {
     document.getElementById("style-page")?.remove();
     const st = document.createElement("style");
     st.id = "style-page";
-    st.textContent = PAGES[format];
+    st.textContent = PAGES[fonds ? "fonds" : format];
     document.head.appendChild(st);
     document.documentElement.dataset.impression = format;
+    if (fonds) document.documentElement.dataset.fonds = "";
+    else delete document.documentElement.dataset.fonds;
   }
 
   async function imprimer(format, ids) {
@@ -386,6 +390,7 @@
     if (zone) zone.remove();
     document.body.classList.remove("apercu-cartes");
     delete document.documentElement.dataset.impression;
+    delete document.documentElement.dataset.fonds;
     document.getElementById("style-page")?.remove();
   }
 
@@ -415,6 +420,8 @@
             <small>Le dos choisi, seul sur une page au format de la carte.</small>
           </div>
         </div>
+        <label class="apercu-fonds"><input type="checkbox" id="apercu-fonds"${localStorage.getItem("herbier-fonds") === "0" ? "" : " checked"}>
+          Fonds perdus de 3 mm pour les rectos et le verso (pour un imprimeur : pages de 9,4 × 12,4 cm, recoupées à 8,8 × 11,8 cm)</label>
       </section>`;
     stylePage("cartes");
     document.body.classList.add("apercu-cartes");
@@ -435,9 +442,11 @@
       localStorage.setItem("herbier-dos", e.target.value);
       location.replace(`#/cartes/${e.target.value}/${ids.join(",")}`);
     });
+    document.getElementById("apercu-fonds").addEventListener("change", (e) => localStorage.setItem("herbier-fonds", e.target.checked ? "1" : "0"));
     app.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
       ajusterCartes(zone);
-      stylePage(b.dataset.mode);
+      const fonds = b.dataset.mode !== "cartes" && document.getElementById("apercu-fonds").checked;
+      stylePage(b.dataset.mode, fonds);
       // Après l'impression, on revient à l'aperçu en planche
       window.addEventListener("afterprint", () => stylePage("cartes"), { once: true });
       window.print();
